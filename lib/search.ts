@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { memoize } from "./cache";
 import { editDistance } from "./queries";
 import { likeEsc as esc, prefixRange } from "./sqlutil";
 
@@ -204,8 +205,23 @@ async function fuzzyTitles(q: string): Promise<Cand[]> {
     .map((x) => x.r);
 }
 
-/** `safe` hides pages flagged as adult (18+). It is on unless the visitor turned SafeSearch off. */
+/** How long a search is served from memory before the database is asked again. `SEARCH_CACHE_SECONDS`, 60 by default; 0 turns it off. */
+const cacheTtl = () => (Number(process.env.SEARCH_CACHE_SECONDS ?? 60) || 0) * 1000;
+
+/**
+ * The results for one search. Identical searches (same words, page and SafeSearch setting) within the cache time
+ * come from memory instead of the database, which is what keeps a popular search cheap under load. Clicks and
+ * impressions are logged by the page, not here, so a cached search still counts for ranking.
+ */
 export async function search(q: string, page = 1, safe = true): Promise<SearchResponse> {
+  const t = Date.now();
+  const words = q.trim().toLowerCase().replace(/\s+/g, " ");
+  const found = await memoize(`search:${safe ? "safe" : "all"}:${page}:${words}`, cacheTtl(), () => runSearch(q, page, safe));
+  // The page may change what it is given; the copy kept in memory stays as it was loaded.
+  return { ...found, results: found.results.map((r) => ({ ...r })), tookMs: Date.now() - t };
+}
+
+async function runSearch(q: string, page: number, safe: boolean): Promise<SearchResponse> {
   const t = Date.now();
   const sql = await db();
   const pick = (all: Scored[]) => all.slice((page - 1) * PAGE_SIZE, (page - 1) * PAGE_SIZE + PAGE_SIZE + 1);

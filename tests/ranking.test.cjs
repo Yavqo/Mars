@@ -28,6 +28,7 @@ const queries = load('lib/queries.ts', {
 const search = load('lib/search.ts', {
   './db': { db: async () => ({ query: async () => [] }) },
   './queries': { editDistance: queries.editDistance, examination: queries.examination },
+  './cache': { memoize: (_key, _ttl, load) => load() },
   './sqlutil': { likeEsc: (s) => s, prefixRange: (s) => [s, s] },
 });
 
