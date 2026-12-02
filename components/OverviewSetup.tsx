@@ -6,7 +6,7 @@ export function OverviewSetup() {
       <p className="ov-setup-text">
         Add your OpenRouter key to <code>.env.local</code> and the overview appears here, above the results:
       </p>
-      <pre className="ov-setup-code">OPENROUTER_API_KEY=your-key-here</pre>
+      <pre className="ov-setup-code">OPENROUTER_KEY=your-key-here</pre>
       <p className="ov-note">Get a key at openrouter.ai/keys, then restart <code>npm run dev</code>. Only you see this message, and only on localhost.</p>
     </section>
   );

@@ -8,7 +8,7 @@
  * The model's instructions (its system prompt) live in prompts.txt at the project root, so they can be edited without touching
  * code. The per-search message (the search and the sources) is built here.
  *
- * Needs OPENROUTER_API_KEY. The key stays on the server. The search words and the result excerpts are sent to OpenRouter.
+ * Needs OPENROUTER_KEY. The key stays on the server. The search words and the result excerpts are sent to OpenRouter.
  */
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -27,7 +27,7 @@ export type OverviewEvent =
   | { type: "done" }
   | { type: "error"; message: string; retryable: boolean };
 
-const MODEL = () => process.env.OPENROUTER_MODEL || "minimax/minimax-m3.1-flash:free";
+const MODEL = () => process.env.OPENROUTER_MODEL || "baidu/ernie-5.5-flash-preview:free";
 const BASE = () => (process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/$/, "");
 const PROMPTS_FILE = () => path.resolve(process.cwd(), process.env.OVERVIEW_PROMPTS_FILE || "prompts.txt");
 const CACHE_HOURS = 24;
@@ -36,7 +36,7 @@ const MAX_PER_MINUTE = 15;   // free models allow about 20 a minute
 const dailyCap = () => limitFrom("OVERVIEW_DAILY_CAP", 300);
 const TIMEOUT_MS = 75_000;   // a free model can sit in a queue for ~10 s before the first word, and sometimes much longer
 
-export const overviewEnabled = () => !!process.env.OPENROUTER_API_KEY;
+export const overviewEnabled = () => !!process.env.OPENROUTER_KEY;
 
 /** Searches worth an overview: real questions or topics, not a single character, an address, or something adult while SafeSearch is on. */
 export function overviewApplies(query: string, safe: boolean): boolean {
@@ -227,7 +227,7 @@ export function streamOverview(query: string, safe: boolean, known?: CachedOverv
             return await fetch(`${BASE()}/chat/completions`, {
               method: "POST",
               headers: {
-                Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+                Authorization: `Bearer ${process.env.OPENROUTER_KEY}`,
                 "Content-Type": "application/json",
                 "HTTP-Referer": process.env.OPENROUTER_REFERER || "http://localhost:4174",
                 "X-Title": "Mars Search",
@@ -264,7 +264,7 @@ export function streamOverview(query: string, safe: boolean, known?: CachedOverv
         console.log(`[overview] "${query}": model answered HTTP ${res.status} after ${lap()} (${useSources ? ctx.sources.length + " sources" : "own knowledge"})`);
         if (!res.ok || !res.body) {
           const status = res.status;
-          send({ type: "error", retryable: status !== 401 && status !== 403, message: status === 401 || status === 403 ? "The AI overview is not set up correctly (check OPENROUTER_API_KEY)." : status === 429 ? "The AI model is rate-limited right now. Try again in a minute." : "The AI overview could not be generated right now." });
+          send({ type: "error", retryable: status !== 401 && status !== 403, message: status === 401 || status === 403 ? "The AI overview is not set up correctly (check OPENROUTER_KEY)." : status === 429 ? "The AI model is rate-limited right now. Try again in a minute." : "The AI overview could not be generated right now." });
           return finish();
         }
 
